@@ -37,6 +37,19 @@ button.on{background:#00e5ff;color:#03202e;border-color:#00e5ff;font-weight:700}
 button:active{transform:translateY(1px)}
 input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
 .seg{display:flex;gap:0}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+
+#globeModal{position:fixed;inset:0;background:rgba(2,8,15,.88);z-index:20;display:none;align-items:center;justify-content:center;padding:10px}
+#globeModal.open{display:flex}
+#globePanel{background:rgba(3,16,28,.98);border:1px solid #27617f;border-radius:14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));width:min(560px,96vw);max-height:96dvh;overflow:auto;box-shadow:0 0 40px #00e5ff33}
+#globePanel .ghead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#globePanel h2{font-size:14px;letter-spacing:.18em;margin:0;flex:1;color:#eaf9ff}
+#globeCanvas{display:block;margin:0 auto;touch-action:none;cursor:grab;border-radius:50%}
+#globeCanvas:active{cursor:grabbing}
+#globeFoot{text-align:center;font-size:11px;color:#cfeeff;min-height:16px;margin-top:6px}
+#globeHint{text-align:center;font-size:9.5px;color:#7fb8cc;letter-spacing:.08em;margin-top:2px}
+.gseg button[data-gl="0"].on{background:#00e5ff;border-color:#00e5ff}
+.gseg button[data-gl="1"].on{background:#ff4081;border-color:#ff4081;color:#fff}
+.gseg button[data-gl="2"].on{background:#ffd54f;border-color:#ffd54f}
 #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#eaf9ff;color:#03202e;padding:7px 14px;border-radius:20px;font-size:11px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 @media(min-width:760px){#stats{right:auto;width:560px}#verdict{right:auto;max-width:560px}h1{font-size:23px}}
 </style>
@@ -50,7 +63,7 @@ input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
 <div id="verdict"></div>
 </div>
 <div id="panel">
-<div class="row"><label>BASE</label><select id="A"></select><label>COMPARE</label><select id="B"></select><label>+3RD</label><select id="C"></select></div>
+<div class="row"><label>BASE</label><select id="A"></select><label>COMPARE</label><select id="B"></select><label>+3RD</label><select id="C"></select><button id="globeBtn" title="Pick from a globe">🌍 GLOBE</button></div>
 <div class="row"><label>ROTATE</label><div class="seg" id="layertabs"><button data-l="0">A</button><button data-l="1" class="on">B</button><button data-l="2">C</button></div>
 <input type="range" id="rot" min="-180" max="180" value="0"><span id="rotv" style="font-size:10px;width:38px">0°</span>
 <button id="fit">FIT</button><button id="zin">＋</button><button id="zout">－</button></div>
@@ -60,6 +73,15 @@ input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
 <div class="row"><button id="share" style="flex:1">SHARE VIEW 🔗</button><button id="card" style="flex:1">COMPARISON CARD PNG</button><button id="xpost" style="flex:1">𝕏 POST</button><button id="reset">RESET</button></div>
 </div>
 </div>
+<div id="globeModal" role="dialog" aria-label="Pick a city from the globe">
+<div id="globePanel">
+<div class="ghead"><h2>🌍 PICK FROM THE GLOBE</h2>
+<div class="seg gseg" id="globeLayers"><button data-gl="0">A</button><button data-gl="1" class="on">B</button><button data-gl="2">C</button></div>
+<button id="globeClose">✕ CLOSE</button></div>
+<canvas id="globeCanvas"></canvas>
+<div id="globeFoot"></div>
+<div id="globeHint">DRAG TO SPIN · TAP A DOT TO PICK · TAP AGAIN TO CYCLE OVERLAPPING CITIES</div>
+</div></div>
 <div id="toast"></div>
 <script>
 "use strict";
@@ -351,11 +373,192 @@ document.getElementById("card").onclick=()=>{const c=document.createElement("can
  g.fillText("true scale · 1 grid = 1 km",540,y+16);
  const a=document.createElement("a");a.download="city-overlay.png";
  a.href=c.toDataURL("image/png");a.click();toast("Card saved 📷");};
+
+/* ===== Globe picker: orthographic projection, hand-drawn continents, no tiles ===== */
+const LATLON={yamanote:[35.69,139.70],manhattan:[40.78,-73.97],"paris-periph":[48.86,2.35],
+"london-zone1":[51.51,-0.13],vatican:[41.90,12.45],"central-park":[40.80,-73.95],
+tokyo23:[35.68,139.69],osaka:[34.69,135.50],yokohama:[35.44,139.64],nagoya:[35.18,136.91],
+kyoto:[35.01,135.77],fukuoka:[33.59,130.40],sapporo:[43.06,141.35],kobe:[34.69,135.19],
+nyc:[40.71,-74.01],losangeles:[34.05,-118.24],chicago:[41.88,-87.63],sanfrancisco:[37.77,-122.42],
+toronto:[43.65,-79.38],mexicocity:[19.43,-99.13],saopaulo:[-23.55,-46.63],london:[51.52,-0.13],
+paris:[48.86,2.35],berlin:[52.52,13.40],amsterdam:[52.37,4.90],madrid:[40.42,-3.70],
+rome:[41.90,12.50],vienna:[48.21,16.37],prague:[50.08,14.44],stockholm:[59.33,18.07],
+istanbul:[41.01,28.98],cairo:[30.04,31.24],dubai:[25.20,55.27],mumbai:[19.08,72.88],
+delhi:[28.61,77.21],beijing:[39.90,116.40],shanghai:[31.23,121.47],seoul:[37.57,126.98],
+singapore:[1.35,103.82],"hongkong-island":[22.27,114.17],taipei:[25.03,121.57],
+bangkok:[13.76,100.50],jakarta:[-6.21,106.85],"sydney-city":[-33.87,151.21]};
+/* continent outlines as [lon,lat] pairs, simplified by hand */
+const CONTINENTS=[
+[[-168,66],[-140,70],[-125,71],[-110,68],[-95,69],[-85,70],[-80,73],[-75,72],[-65,62],[-55,52],[-60,46],[-70,42],[-74,40],[-76,35],[-80,32],[-81,26],[-84,30],[-89,30],[-94,29],[-97,26],[-97,22],[-94,18],[-90,21],[-87,21],[-83,9],[-79,9],[-77,7],[-83,15],[-90,14],[-95,16],[-97,16],[-102,18],[-105,20],[-110,24],[-114,29],[-117,33],[-122,37],[-124,46],[-130,54],[-145,60],[-160,58],[-165,60]],
+[[-58,64],[-52,70],[-45,76],[-32,80],[-20,76],[-22,70],[-30,68],[-40,63],[-48,61],[-54,60]],
+[[-77,7],[-72,12],[-64,10],[-55,6],[-50,0],[-44,-3],[-35,-8],[-39,-15],[-40,-22],[-48,-28],[-52,-33],[-58,-39],[-62,-41],[-65,-45],[-67,-50],[-68,-55],[-71,-54],[-73,-46],[-73,-37],[-71,-30],[-70,-20],[-70,-15],[-75,-15],[-79,-8],[-80,-4],[-77,1]],
+[[-6,35],[10,37],[20,32],[30,31],[33,28],[38,22],[40,15],[43,12],[48,11],[51,12],[48,5],[42,-5],[40,-15],[36,-22],[33,-27],[28,-33],[20,-35],[17,-32],[14,-22],[12,-15],[13,-8],[9,-1],[9,4],[4,6],[-3,5],[-8,5],[-13,8],[-17,15],[-17,21],[-15,27],[-10,31]],
+[[-9,43],[-2,44],[0,46],[-2,49],[2,51],[5,53],[8,55],[8,57],[5,60],[5,62],[10,65],[14,67],[18,69],[25,71],[32,70],[45,68],[60,69],[75,72],[90,75],[105,77],[120,73],[135,72],[150,70],[165,69],[178,66],[178,64],[162,60],[158,52],[150,45],[142,42],[140,38],[135,35],[129,33],[122,30],[120,25],[114,22],[108,15],[107,9],[103,2],[100,6],[98,10],[94,16],[91,22],[88,22],[85,19],[80,15],[77,8],[74,13],[72,20],[67,24],[61,25],[57,27],[52,28],[50,25],[55,24],[59,22],[55,17],[48,14],[43,12],[40,15],[38,21],[35,28],[36,36],[30,36],[27,37],[23,36],[19,40],[15,38],[16,40],[12,44],[8,44],[3,43],[0,39],[-2,37],[-6,36],[-9,37]],
+[[-5,50],[-3,53],[-5,55],[-3,58],[-1,57],[0,54],[1,51]],
+[[130,31],[131,33],[133,34],[135,34],[137,35],[139,35],[140,36],[141,40],[141,43],[143,43],[145,44],[143,42],[142,40],[140,38],[139,37],[137,37],[135,35],[133,34],[131,32]],
+[[95,5],[100,0],[104,-3],[106,-6],[102,-4],[98,2]],
+[[109,1],[113,4],[117,6],[119,1],[117,-3],[112,-3],[109,-1]],
+[[131,-1],[138,-2],[145,-5],[150,-9],[147,-9],[140,-8],[133,-4]],
+[[105,-6],[110,-7],[114,-8],[114,-9],[106,-8]],
+[[113,-22],[114,-28],[115,-34],[118,-35],[124,-33],[130,-32],[132,-32],[136,-35],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[150,-22],[146,-19],[143,-15],[142,-11],[141,-17],[140,-18],[136,-15],[135,-12],[132,-11],[128,-14],[125,-16],[122,-17],[118,-20],[114,-21]],
+[[167,-45],[170,-43],[173,-41],[175,-38],[178,-37],[176,-40],[174,-41],[171,-44],[168,-46]],
+[[44,-12],[47,-15],[50,-16],[47,-24],[45,-25],[43,-22],[43,-17]]
+];
+const landDots=(()=>{const out=[],step=1.7;
+ for(let lat=-57;lat<=84;lat+=step){const ls=step/Math.max(.32,Math.cos(lat*Math.PI/180));
+  for(let lon=-180;lon<180;lon+=ls){
+  const p=[lon,lat];for(const poly of CONTINENTS)if(pointIn(p,poly)){out.push(p);break;}}}
+ return out;})();
+const globe={open:false,lon0:138,lat0:28,target:1,velLon:0,velLat:0,spin:true,
+ drag:null,moved:0,lastTap:null,raf:0,size:320};
+const gcv=document.getElementById("globeCanvas"),gctx=gcv.getContext("2d");
+const D2R=Math.PI/180;
+function projectGlobe(lat,lon){const R=globe.size/2-6,cx=globe.size/2,cy=globe.size/2;
+ const phi=lat*D2R,dl=(lon-globe.lon0)*D2R,phi0=globe.lat0*D2R;
+ const x=Math.cos(phi)*Math.sin(dl);
+ const y=Math.cos(phi0)*Math.sin(phi)-Math.sin(phi0)*Math.cos(phi)*Math.cos(dl);
+ const z=Math.sin(phi0)*Math.sin(phi)+Math.cos(phi0)*Math.cos(phi)*Math.cos(dl);
+ return[cx+R*x,cy-R*y,z];}
+function shortName(n){return n.split(" (")[0].split(" ·")[0];}
+function drawGlobe(){const S=globe.size,R=S/2-6,cx=S/2,cy=S/2;
+ gctx.setTransform(DPR,0,0,DPR,0,0);gctx.clearRect(0,0,S,S);
+ const grad=gctx.createRadialGradient(cx-R*.35,cy-R*.35,R*.1,cx,cy,R);
+ grad.addColorStop(0,"#0d2f47");grad.addColorStop(.75,"#07203a");grad.addColorStop(1,"#041423");
+ gctx.beginPath();gctx.arc(cx,cy,R,0,7);gctx.fillStyle=grad;gctx.fill();
+ gctx.save();gctx.beginPath();gctx.arc(cx,cy,R,0,7);gctx.clip();
+ /* graticule */
+ gctx.strokeStyle="rgba(70,150,190,.28)";gctx.lineWidth=1;
+ for(let lon=-180;lon<180;lon+=30){gctx.beginPath();let pen=false;
+  for(let lat=-85;lat<=85;lat+=3){const p=projectGlobe(lat,lon);
+   if(p[2]>0){pen?gctx.lineTo(p[0],p[1]):gctx.moveTo(p[0],p[1]);pen=true;}else pen=false;}
+  gctx.stroke();}
+ for(let lat=-60;lat<=75;lat+=30){gctx.beginPath();let pen=false;
+  for(let lon=-180;lon<=180;lon+=3){const p=projectGlobe(lat,lon);
+   if(p[2]>0){pen?gctx.lineTo(p[0],p[1]):gctx.moveTo(p[0],p[1]);pen=true;}else pen=false;}
+  gctx.stroke();}
+ /* land: dot matrix + outline strokes, front hemisphere only */
+ for(const d of landDots){const p=projectGlobe(d[1],d[0]);if(p[2]<=0.02)continue;
+  const r=1.5*Math.sqrt(p[2])+0.4;
+  gctx.fillStyle="rgba(64,224,208,"+(0.25+0.65*p[2]).toFixed(2)+")";
+  gctx.beginPath();gctx.arc(p[0],p[1],r,0,7);gctx.fill();}
+ gctx.strokeStyle="rgba(160,255,240,.75)";gctx.lineWidth=1.2;
+ for(const poly of CONTINENTS){gctx.beginPath();let pen=false;
+  for(let i=0;i<=poly.length;i++){const a=poly[i%poly.length],b=poly[(i+1)%poly.length];
+   const steps=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
+   for(let j=(i===0?0:1);j<=steps;j++){const lon=a[0]+(b[0]-a[0])*j/steps,lat=a[1]+(b[1]-a[1])*j/steps;
+    const p=projectGlobe(lat,lon);
+    if(p[2]>0.01){pen?gctx.lineTo(p[0],p[1]):gctx.moveTo(p[0],p[1]);pen=true;}else pen=false;}}
+  gctx.stroke();}
+ /* city dots + labels */
+ const selectedIds=state.layers.map(L=>L?L.id:null);
+ const placed=[];
+ for(const id of selectedIds){if(!id||!LATLON[id])continue;
+  const p=projectGlobe(LATLON[id][0],LATLON[id][1]);if(p[2]<=0.32)continue;
+  gctx.font="bold 9px monospace";
+  placed.push([p[0]+7,p[1]+3,gctx.measureText(shortName(byId[id].name)).width]);}
+ const order=CITIES.map(c=>c[0]).sort((a,b)=>byId[b].area-byId[a].area);
+ for(const pass of[0,1])for(const id of order){
+  const selIdx=selectedIds.indexOf(id),isSel=selIdx>=0;
+  if((pass===0)===isSel)continue;
+  const ll=LATLON[id];if(!ll)continue;const p=projectGlobe(ll[0],ll[1]);
+  if(p[2]<=0.03)continue;
+  const col=isSel?COLORS[selIdx]:"#eaf9ff";
+  if(isSel){gctx.beginPath();gctx.arc(p[0],p[1],10,0,7);
+   gctx.strokeStyle=col;gctx.lineWidth=2;gctx.shadowColor=col;gctx.shadowBlur=10;gctx.stroke();gctx.shadowBlur=0;}
+  gctx.beginPath();gctx.arc(p[0],p[1],isSel?4.5:3,0,7);
+  gctx.fillStyle=col;gctx.fill();
+  gctx.strokeStyle="rgba(2,10,18,.9)";gctx.lineWidth=1;gctx.stroke();
+  if(p[2]>0.32){const label=shortName(byId[id].name);
+   gctx.font=(isSel?"bold ":"")+"9px monospace";
+   const w=gctx.measureText(label).width;
+   const lx=p[0]+7,ly=p[1]+3;
+   if(isSel||!placed.some(q=>Math.abs(q[0]-lx)<(q[2]+w)/2+4&&Math.abs(q[1]-ly)<11)){
+    placed.push([lx,ly,w]);
+    gctx.fillStyle="rgba(2,10,18,.85)";gctx.fillText(label,lx+1,ly+1);
+    gctx.fillStyle=isSel?col:"#cfeeff";gctx.fillText(label,lx,ly);}}}
+ gctx.restore();
+ gctx.beginPath();gctx.arc(cx,cy,R,0,7);
+ gctx.strokeStyle="#2b8ab5";gctx.lineWidth=2;gctx.shadowColor="#00e5ff";gctx.shadowBlur=16;
+ gctx.stroke();gctx.shadowBlur=0;}
+function globeLoop(){if(!globe.open)return;
+ if(!globe.drag){
+  if(Math.abs(globe.velLon)>0.01||Math.abs(globe.velLat)>0.01){
+   globe.lon0+=globe.velLon;globe.lat0+=globe.velLat;
+   globe.velLon*=0.955;globe.velLat*=0.955;
+   if(globe.lat0>65){globe.lat0=65;globe.velLat=0;}
+   if(globe.lat0<-65){globe.lat0=-65;globe.velLat=0;}}
+  else if(globe.spin)globe.lon0+=0.045;
+  globe.lon0=((globe.lon0+540)%360)-180;}
+ drawGlobe();globe.raf=requestAnimationFrame(globeLoop);}
+function sizeGlobe(){const s=Math.max(240,Math.min(innerWidth*0.9,innerHeight*0.58,520));
+ globe.size=s;gcv.style.width=s+"px";gcv.style.height=s+"px";
+ gcv.width=s*DPR;gcv.height=s*DPR;}
+function pickCity(id,layer){const i=(layer==null?globe.target:layer);
+ const prev=state.layers[i];
+ state.layers[i]={id:id,dx:prev?prev.dx:(i?2:0),dy:prev?prev.dy:0,rot:prev?prev.rot:0};
+ state.sel=i;syncSels();updateStats();draw();
+ document.getElementById("globeFoot").textContent=
+  "ABC"[i]+" = "+byId[id].name+" ("+fmtArea(byId[id].area)+") — pick another layer or close";
+ if(globe.open)drawGlobe();}
+function openGlobe(){globe.open=true;globe.spin=true;globe.velLon=globe.velLat=0;
+ const cur=state.layers[globe.target]||state.layers[1]||state.layers[0];
+ if(cur&&LATLON[cur.id]){globe.lon0=LATLON[cur.id][1];globe.lat0=Math.max(-55,Math.min(65,LATLON[cur.id][0]));}
+ document.getElementById("globeModal").classList.add("open");
+ sizeGlobe();
+ document.getElementById("globeFoot").textContent="Tap a dot to set layer "+"ABC"[globe.target];
+ cancelAnimationFrame(globe.raf);globeLoop();}
+function closeGlobe(){globe.open=false;cancelAnimationFrame(globe.raf);
+ document.getElementById("globeModal").classList.remove("open");}
+document.getElementById("globeBtn").onclick=openGlobe;
+document.getElementById("globeClose").onclick=closeGlobe;
+document.getElementById("globeModal").addEventListener("pointerdown",e=>{
+ if(e.target.id==="globeModal")closeGlobe();});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&globe.open)closeGlobe();});
+document.querySelectorAll("#globeLayers button").forEach(b=>b.onclick=()=>{
+ globe.target=+b.dataset.gl;
+ document.querySelectorAll("#globeLayers button").forEach(x=>x.classList.toggle("on",x===b));
+ document.getElementById("globeFoot").textContent="Tap a dot to set layer "+"ABC"[globe.target];});
+gcv.addEventListener("pointerdown",e=>{gcv.setPointerCapture(e.pointerId);
+ globe.spin=false;globe.velLon=globe.velLat=0;globe.moved=0;
+ globe.drag={x:e.offsetX,y:e.offsetY,t:performance.now(),vx:0,vy:0};});
+gcv.addEventListener("pointermove",e=>{if(!globe.drag)return;
+ const dx=e.offsetX-globe.drag.x,dy=e.offsetY-globe.drag.y;
+ globe.moved+=Math.abs(dx)+Math.abs(dy);
+ const k=110/(globe.size/2);
+ globe.lon0-=dx*k;globe.lat0=Math.max(-65,Math.min(65,globe.lat0+dy*k));
+ globe.drag.vx=globe.drag.vx*0.55-dx*k*0.45;globe.drag.vy=globe.drag.vy*0.55+dy*k*0.45;
+ globe.drag.tMove=performance.now();
+ globe.drag.x=e.offsetX;globe.drag.y=e.offsetY;drawGlobe();});
+function globeUp(e){if(!globe.drag)return;
+ const wasTap=globe.moved<7;
+ if(!wasTap){const stale=performance.now()-(globe.drag.tMove||0)>90?0.25:1;
+  globe.velLon=Math.max(-6,Math.min(6,globe.drag.vx*1.8*stale));
+  globe.velLat=Math.max(-3,Math.min(3,globe.drag.vy*1.8*stale));}
+ globe.drag=null;
+ if(wasTap)globeTap(e.offsetX,e.offsetY);}
+gcv.addEventListener("pointerup",globeUp);
+gcv.addEventListener("pointercancel",()=>{globe.drag=null;});
+function globeTap(x,y){const cands=[];
+ for(const c of CITIES){const ll=LATLON[c[0]];if(!ll)continue;
+  const p=projectGlobe(ll[0],ll[1]);if(p[2]<=0.03)continue;
+  const d=Math.hypot(p[0]-x,p[1]-y);if(d<24)cands.push([d,c[0]]);}
+ if(!cands.length)return;
+ cands.sort((a,b)=>Math.floor(a[0]/5)-Math.floor(b[0]/5)||byId[b[1]].area-byId[a[1]].area);
+ const key=cands.map(c=>c[1]).join(",");
+ let idx=0;
+ if(globe.lastTap&&globe.lastTap.key===key&&Math.hypot(globe.lastTap.x-x,globe.lastTap.y-y)<24)
+  idx=(globe.lastTap.idx+1)%cands.length;
+ globe.lastTap={key:key,idx:idx,x:x,y:y};
+ pickCity(cands[idx][1]);}
+addEventListener("resize",()=>{if(globe.open){sizeGlobe();drawGlobe();}});
+
 /* init */
 const hadHash=loadHash();syncSels();updateStats();resize();
 if(hadHash){state.ox=0;state.oy=0;draw();}else fit();
 window.__cityOverlay={state:state,byId:byId,layerData:layerData,shareURL:shareURL,
- shoelace:shoelace,fit:fit,draw:draw,cityCount:CITIES.length};
+ shoelace:shoelace,fit:fit,draw:draw,cityCount:CITIES.length,
+ openGlobe:openGlobe,closeGlobe:closeGlobe,pickCity:pickCity,globe:globe,
+ projectGlobe:projectGlobe,latlon:LATLON,landDotCount:landDots.length};
 </script>
 <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script>
 </body>
