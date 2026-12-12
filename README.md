@@ -8,7 +8,6 @@ Overlay real city silhouettes at true scale in your browser. Is Manhattan bigger
 - Compare area, population, density and extent; km ⇄ mi toggle
 - DENSITY DOTS: 1 dot = 1,000 people scattered inside each city
 - MEASURE: tap two points for distance, walking time and train time
-- MY TOWN: 1 / 3 / 5 km radius circles for your own neighbourhood
 - MY SHAPE: draw your own polygon and get its area in km²
 - Share the exact view as a URL, export a comparison-card PNG, post to X
 

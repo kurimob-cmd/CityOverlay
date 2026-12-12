@@ -68,7 +68,6 @@ input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
 <input type="range" id="rot" min="-180" max="180" value="0"><span id="rotv" style="font-size:10px;width:38px">0°</span>
 <button id="fit">FIT</button><button id="zin">＋</button><button id="zout">－</button></div>
 <div class="row"><button id="density">DENSITY DOTS</button><button id="measure">MEASURE</button><button id="draw">MY SHAPE ✎</button>
-<label>MY TOWN</label><div class="seg" id="town"><button data-r="1">1km</button><button data-r="3">3km</button><button data-r="5">5km</button></div>
 <button id="unit">km ⇄ mi</button></div>
 <div class="row"><button id="share" style="flex:1">SHARE VIEW 🔗</button><button id="card" style="flex:1">COMPARISON CARD PNG</button><button id="xpost" style="flex:1">𝕏 POST</button><button id="reset">RESET</button></div>
 </div>
@@ -149,10 +148,8 @@ function resize(){const r=cv.parentElement.getBoundingClientRect();DPR=Math.min(
  W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;draw();}
 addEventListener("resize",resize);
 function layerData(i){const L=state.layers[i];if(!L)return null;
- if(L.id==="custom")return state.custom; if(L.id.startsWith("town")){const r=+L.id.slice(4);
-  return{id:L.id,name:"My Town · r="+r+" km",country:"",area:Math.PI*r*r,pop:0,pts:circlePts(r)};}
- return byId[L.id];}
-function circlePts(r){const p=[];for(let i=0;i<48;i++){const a=i/48*Math.PI*2;p.push([Math.cos(a)*r,Math.sin(a)*r]);}return p;}
+ if(L.id==="custom")return state.custom;
+ return byId[L.id]||null;}
 function xform(i){const L=state.layers[i],d=layerData(i);if(!d)return[];
  const a=L.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
  return d.pts.map(p=>[L.dx+p[0]*c-p[1]*s,L.dy+p[0]*s+p[1]*c]);}
@@ -177,7 +174,7 @@ function drawScaleBar(){const km=state.scale>40?1:state.scale>14?5:state.scale>5
  ctx.fillStyle="#12344a";ctx.fillRect(x+w/2,y,w/2,4);ctx.strokeStyle="#7fb8cc";ctx.strokeRect(x,y,w,4);
  ctx.fillStyle="#9fd3e8";ctx.font="10px monospace";
  ctx.fillText(fmtDist(km),x,y-4);}
-function drawLayer(i){const pts=xform(i).map(w2s),col=COLORS[i];
+function drawLayer(i){if(!layerData(i))return;const pts=xform(i).map(w2s),col=COLORS[i];
  ctx.beginPath();pts.forEach((p,j)=>j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
  ctx.fillStyle=col+"33";ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=i===state.sel?2.6:1.8;
  ctx.shadowColor=col;ctx.shadowBlur=7;ctx.stroke();ctx.shadowBlur=0;
@@ -264,9 +261,6 @@ function setMode(m){state.mode=state.mode===m?"normal":m;
  if(state.mode!=="measure")state.measure=[];updateStats();draw();}
 document.getElementById("measure").onclick=()=>setMode("measure");
 document.getElementById("draw").onclick=()=>setMode("draw");
-document.querySelectorAll("#town button").forEach(b=>b.onclick=()=>{
- state.layers[2]={id:"town"+b.dataset.r,dx:0,dy:0,rot:0};state.sel=2;syncSels();updateStats();draw();
- toast("My Town circle r="+b.dataset.r+" km — drag it over a city");});
 document.getElementById("unit").onclick=()=>{state.unit=state.unit==="km"?"mi":"km";updateStats();draw();};
 document.getElementById("reset").onclick=()=>{state.layers=[{id:"yamanote",dx:0,dy:0,rot:0},{id:"manhattan",dx:1.5,dy:0,rot:0},null];
  state.measure=[];syncSels();updateStats();fit();};
@@ -334,7 +328,7 @@ function shareURL(){const q=new URLSearchParams();const L=state.layers;
  return SHARE_BASE+"#"+q.toString();}
 function loadHash(){if(!location.hash)return false;
  const q=new URLSearchParams(location.hash.slice(1));if(!q.get("a"))return false;
- const mk=(id,x,y,r)=>id?{id:id,dx:+q.get(x)||0,dy:+q.get(y)||0,rot:+q.get(r)||0}:null;
+ const mk=(id,x,y,r)=>(id&&(byId[id]||id==="custom"))?{id:id,dx:+q.get(x)||0,dy:+q.get(y)||0,rot:+q.get(r)||0}:null;
  state.layers=[mk(q.get("a"),"ax","ay","ar"),mk(q.get("b"),"x","y","r"),mk(q.get("c"),"cx","cy","cr")];
  if(q.get("shape")){const pts=q.get("shape").split(";").map(t=>t.split(",").map(Number));
   state.custom={id:"custom",name:"My Shape",country:"",area:Math.abs(shoelace(pts)),pop:0,pts:pts};}
