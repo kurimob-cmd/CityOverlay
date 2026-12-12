@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CITY OVERLAY — True City Scale</title>
+<meta name="description" content="Overlay real city silhouettes at true scale. Yamanote loop vs Manhattan, Paris vs London — drag, rotate, compare area and density.">
+<meta property="og:title" content="CITY OVERLAY — True City Scale">
+<meta property="og:description" content="Overlay real city silhouettes at true scale. Drag, rotate and compare area, population and density.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kurimob-cmd.github.io/CityOverlay/">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#06121f;color:#d9f4ff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{padding:8px 12px 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;pointer-events:none;z-index:3}
+h1{font-size:19px;letter-spacing:.22em;margin:0;color:#eaf9ff;text-shadow:0 0 14px #00e5ff88}
+.sub{font-size:10px;letter-spacing:.14em;color:#7fb8cc}
+#stage{position:relative;flex:1;min-height:0}
+canvas#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#map:active{cursor:grabbing}
+#stats{position:absolute;top:6px;left:8px;right:8px;display:flex;gap:6px;pointer-events:none;z-index:2}
+.card{flex:1;min-width:0;background:rgba(4,20,34,.78);border:1px solid #1d4b63;border-radius:8px;padding:6px 8px;backdrop-filter:blur(3px)}
+.card b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.04em}
+.card span{display:block;font-size:9.5px;color:#9fd3e8;line-height:1.45}
+.card.A{border-top:3px solid #00e5ff}.card.B{border-top:3px solid #ff4081}.card.C{border-top:3px solid #ffd54f}
+#verdict{position:absolute;left:8px;right:8px;bottom:6px;text-align:center;font-size:11px;color:#cfeeff;background:rgba(4,20,34,.72);border:1px solid #1d4b63;border-radius:8px;padding:5px 8px;pointer-events:none;z-index:2}
+#panel{background:rgba(3,14,24,.96);border-top:1px solid #1d4b63;padding:7px 8px calc(7px + env(safe-area-inset-bottom));z-index:3}
+.row{display:flex;gap:5px;align-items:center;margin-bottom:5px;flex-wrap:wrap}
+.row:last-child{margin-bottom:0}
+label{font-size:9px;letter-spacing:.12em;color:#7fb8cc;flex:0 0 auto}
+select{flex:1;min-width:0;background:#0a2236;color:#eaf9ff;border:1px solid #27617f;border-radius:6px;padding:6px 4px;font:inherit;font-size:11px}
+select#A{border-left:4px solid #00e5ff}select#B{border-left:4px solid #ff4081}select#C{border-left:4px solid #ffd54f}
+button{background:#0a2236;color:#d9f4ff;border:1px solid #27617f;border-radius:6px;padding:6px 8px;font:inherit;font-size:10px;letter-spacing:.06em;cursor:pointer;flex:0 0 auto}
+button.on{background:#00e5ff;color:#03202e;border-color:#00e5ff;font-weight:700}
+button:active{transform:translateY(1px)}
+input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
+.seg{display:flex;gap:0}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#eaf9ff;color:#03202e;padding:7px 14px;border-radius:20px;font-size:11px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+@media(min-width:760px){#stats{right:auto;width:560px}#verdict{right:auto;max-width:560px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>CITY OVERLAY</h1><span class="sub">TRUE CITY SCALE · 1 GRID = 1 km · DRAG CITIES · SHIFT-DRAG = ROTATE</span></header>
+<div id="stage">
+<canvas id="map"></canvas>
+<div id="stats"></div>
+<div id="verdict"></div>
+</div>
+<div id="panel">
+<div class="row"><label>BASE</label><select id="A"></select><label>COMPARE</label><select id="B"></select><label>+3RD</label><select id="C"></select></div>
+<div class="row"><label>ROTATE</label><div class="seg" id="layertabs"><button data-l="0">A</button><button data-l="1" class="on">B</button><button data-l="2">C</button></div>
+<input type="range" id="rot" min="-180" max="180" value="0"><span id="rotv" style="font-size:10px;width:38px">0°</span>
+<button id="fit">FIT</button><button id="zin">＋</button><button id="zout">－</button></div>
+<div class="row"><button id="density">DENSITY DOTS</button><button id="measure">MEASURE</button><button id="draw">MY SHAPE ✎</button>
+<label>MY TOWN</label><div class="seg" id="town"><button data-r="1">1km</button><button data-r="3">3km</button><button data-r="5">5km</button></div>
+<button id="unit">km ⇄ mi</button></div>
+<div class="row"><button id="share" style="flex:1">SHARE VIEW 🔗</button><button id="card" style="flex:1">COMPARISON CARD PNG</button><button id="xpost" style="flex:1">𝕏 POST</button><button id="reset">RESET</button></div>
+</div>
+</div>
+<div id="toast"></div>
+<script>
+"use strict";
+/* Silhouettes: simplified hand-drawn outlines (x east, y north, arbitrary units).
+   Each outline is auto-scaled so its polygon area equals the real area in km²,
+   which guarantees true-scale comparison: 1 km is the same pixels everywhere. */
+const CITIES=[
+["yamanote","Yamanote Loop (Tokyo)","Japan",63,1400000,"-0.55,0.95 0.25,1.05 0.75,0.75 0.95,0.15 0.8,-0.55 0.35,-0.95 -0.3,-1 -0.8,-0.6 -0.95,0.1 -0.85,0.6"],
+["manhattan","Manhattan","USA",59.1,1630000,"0.55,1.6 0.75,1.2 0.45,0.5 0.2,-0.3 -0.05,-1.1 -0.25,-1.65 -0.55,-1.55 -0.45,-0.7 -0.2,0.2 0.05,0.9 0.3,1.45"],
+["paris-periph","Paris · Périphérique","France",86,2100000,"-0.9,0.35 -0.55,0.85 0.1,1 0.7,0.8 1,0.3 0.9,-0.4 0.4,-0.85 -0.25,-0.95 -0.8,-0.55"],
+["london-zone1","London · Zone 1","UK",26,420000,"-1,0.25 -0.6,0.7 0.05,0.8 0.65,0.55 1,0.05 0.75,-0.5 0.1,-0.75 -0.65,-0.6"],
+["vatican","Vatican City","Vatican",0.44,764,"-0.8,0.55 -0.25,0.95 0.55,0.8 0.9,0.1 0.55,-0.75 -0.2,-0.95 -0.8,-0.4"],
+["central-park","Central Park (NYC)","USA",3.41,0,"-0.28,1.35 0.05,1.42 0.32,-1.3 0,-1.42 -0.3,-1.2"],
+["tokyo23","Tokyo 23 Wards","Japan",627,9730000,"-1,0.55 -0.55,0.95 0.25,1 0.85,0.7 1,0.1 0.72,-0.35 0.85,-0.8 0.35,-0.7 -0.05,-0.95 -0.55,-0.65 -0.95,-0.15"],
+["osaka","Osaka City","Japan",225,2750000,"-0.55,0.95 0.3,0.9 0.8,0.45 0.85,-0.3 0.45,-0.9 -0.2,-1 -0.75,-0.55 -0.9,0.25"],
+["yokohama","Yokohama","Japan",437.5,3770000,"-1,0.4 -0.5,0.9 0.3,0.85 0.9,0.45 0.7,-0.15 0.95,-0.75 0.3,-0.65 -0.25,-0.95 -0.85,-0.45"],
+["nagoya","Nagoya","Japan",326,2330000,"-0.85,0.75 -0.2,1 0.7,0.8 0.95,0.1 0.6,-0.75 -0.1,-0.95 -0.8,-0.5"],
+["kyoto","Kyoto City","Japan",827.8,1460000,"-0.4,1.25 0.45,1.1 0.75,0.45 0.55,-0.4 0.8,-1.1 0.1,-1.3 -0.55,-0.8 -0.75,0.2"],
+["fukuoka","Fukuoka","Japan",343,1610000,"-1,0.2 -0.45,0.75 0.35,0.7 0.9,0.3 0.75,-0.55 0.1,-0.9 -0.7,-0.65"],
+["sapporo","Sapporo","Japan",1121,1970000,"-0.9,0.7 -0.25,1.05 0.65,0.85 1,0.2 0.7,-0.7 0,-1.05 -0.75,-0.6"],
+["kobe","Kobe","Japan",557,1520000,"-1.25,0.45 -0.6,0.75 0.35,0.65 1.2,0.35 1.05,-0.25 0.3,-0.55 -0.65,-0.5 -1.2,-0.1"],
+["nyc","New York City","USA",783.8,8260000,"0.7,1.15 1,0.55 0.65,0.05 0.95,-0.65 0.45,-1.05 -0.1,-0.7 -0.55,-1 -0.85,-0.35 -0.45,0.15 -0.75,0.7 -0.1,1.05"],
+["losangeles","Los Angeles","USA",1214,3820000,"-0.55,1.05 0.35,0.95 0.95,0.5 0.75,-0.1 0.35,-0.45 0.55,-1.05 -0.05,-1.15 -0.45,-0.6 -0.95,-0.75 -1.05,0.15"],
+["chicago","Chicago","USA",589,2660000,"0.45,1.25 0.8,0.8 0.55,0.1 0.8,-0.75 0.3,-1.2 -0.55,-0.95 -0.8,-0.1 -0.55,0.85"],
+["sanfrancisco","San Francisco","USA",121,873000,"-0.25,1 0.55,0.95 0.85,0.45 0.55,-0.1 0.85,-0.75 0.25,-1 -0.65,-0.8 -0.9,-0.1 -0.7,0.6"],
+["toronto","Toronto","Canada",630,2790000,"-1.2,0.55 -0.5,0.85 0.55,0.8 1.2,0.4 1.05,-0.35 0.35,-0.7 -0.55,-0.65 -1.15,-0.15"],
+["mexicocity","Mexico City","Mexico",1485,9210000,"-0.75,0.9 0.15,1.05 0.85,0.65 0.95,-0.25 0.45,-0.95 -0.35,-1 -0.9,-0.4"],
+["saopaulo","São Paulo","Brazil",1521,11450000,"-0.95,0.65 -0.3,1.05 0.6,0.9 1,0.25 0.7,-0.75 0,-1.05 -0.8,-0.6"],
+["london","Greater London","UK",1572,8980000,"-1.25,0.45 -0.7,0.85 0.25,0.9 1.1,0.6 1.3,0.05 0.85,-0.55 0.1,-0.8 -0.75,-0.7 -1.25,-0.1"],
+["paris","Paris (city)","France",105.4,2100000,"-0.95,0.4 -0.5,0.9 0.2,1 0.8,0.75 1,0.15 0.75,-0.6 0.15,-0.95 -0.7,-0.7"],
+["berlin","Berlin","Germany",891.8,3680000,"-1.1,0.55 -0.5,0.9 0.45,0.85 1.1,0.45 1,-0.35 0.4,-0.85 -0.55,-0.8 -1.1,-0.15"],
+["amsterdam","Amsterdam","Netherlands",219,921000,"-0.65,1 0.3,0.9 0.85,0.45 0.7,-0.35 0.25,-0.95 -0.55,-0.85 -0.9,-0.1"],
+["madrid","Madrid","Spain",604.3,3280000,"-0.7,0.95 0.3,1 0.9,0.5 0.8,-0.5 0.15,-1 -0.7,-0.75 -0.95,0.1"],
+["rome","Rome (comune)","Italy",1285,2750000,"-0.85,0.8 -0.15,1.1 0.7,0.85 1,0.1 0.65,-0.8 -0.1,-1.05 -0.85,-0.45"],
+["vienna","Vienna","Austria",414.9,1980000,"-1.1,0.6 -0.45,0.95 0.55,0.8 1.15,0.3 0.9,-0.5 0.1,-0.85 -0.8,-0.6"],
+["prague","Prague","Czechia",496.2,1360000,"-0.8,0.85 0.1,1.05 0.85,0.6 0.9,-0.35 0.3,-0.95 -0.6,-0.8 -0.95,0.05"],
+["stockholm","Stockholm","Sweden",188,984000,"-0.9,0.7 -0.2,1 0.7,0.75 0.95,0.05 0.55,-0.8 -0.25,-0.95 -0.85,-0.35"],
+["istanbul","Istanbul (province)","Türkiye",5461,16000000,"-1.35,0.55 -0.6,0.9 0.5,0.8 1.35,0.45 1.15,-0.2 0.45,-0.6 -0.35,-0.75 -1.25,-0.2"],
+["cairo","Cairo (governorate)","Egypt",3085,10100000,"-0.55,1.15 0.5,1 0.9,0.35 0.6,-0.6 0.85,-1.15 0.05,-1.3 -0.65,-0.7 -0.85,0.3"],
+["dubai","Dubai (emirate)","UAE",4114,3600000,"-1.25,-0.55 -0.7,0.35 0.05,0.95 0.95,1.05 1.3,0.35 0.75,-0.55 -0.15,-0.95 -0.95,-0.95"],
+["mumbai","Mumbai","India",603.4,12440000,"-0.35,1.35 0.4,1.15 0.6,0.4 0.35,-0.5 0.55,-1.25 0.05,-1.45 -0.45,-0.8 -0.6,0.25"],
+["delhi","Delhi (NCT)","India",1484,20000000,"-0.85,0.85 0.05,1.05 0.9,0.65 0.95,-0.3 0.4,-0.95 -0.5,-0.95 -0.95,-0.15"],
+["beijing","Beijing (municipality)","China",16411,21860000,"-1,0.75 -0.35,1.1 0.65,0.95 1.05,0.25 0.7,-0.75 -0.1,-1.05 -0.9,-0.5"],
+["shanghai","Shanghai (municipality)","China",6340.5,24870000,"-0.9,0.9 -0.1,1.1 0.8,0.75 1,0.05 0.6,-0.45 0.85,-1.05 0.1,-1.15 -0.65,-0.6"],
+["seoul","Seoul","South Korea",605.2,9660000,"-1.05,0.6 -0.45,0.95 0.5,0.85 1.1,0.4 0.9,-0.45 0.2,-0.85 -0.7,-0.7 -1.1,-0.05"],
+["singapore","Singapore","Singapore",734.3,6040000,"-1.35,0.05 -0.85,0.55 0.05,0.7 0.95,0.5 1.4,0.05 0.95,-0.45 0.05,-0.6 -0.9,-0.45"],
+["hongkong-island","Hong Kong Island","Hong Kong",78.6,1190000,"-1.3,0.25 -0.7,0.6 0.25,0.55 1.1,0.35 1.35,-0.15 0.6,-0.55 -0.35,-0.6 -1.2,-0.3"],
+["taipei","Taipei","Taiwan",271.8,2500000,"-0.75,0.9 0.25,1 0.9,0.55 0.8,-0.35 0.25,-0.95 -0.6,-0.8 -0.9,0.05"],
+["bangkok","Bangkok","Thailand",1568.7,5590000,"-0.8,0.95 0.3,1 0.9,0.55 0.8,-0.3 0.35,-0.75 0.55,-1.2 -0.1,-1.25 -0.7,-0.6"],
+["jakarta","Jakarta","Indonesia",664.1,10560000,"-1,0.65 -0.3,0.95 0.65,0.8 1.05,0.25 0.8,-0.7 0.05,-1 -0.8,-0.6"],
+["sydney-city","City of Sydney","Australia",26.7,211000,"-0.7,0.95 0.35,0.85 0.85,0.4 0.65,-0.3 0.9,-0.85 0.15,-1 -0.65,-0.55 -0.9,0.2"]
+];
+const byId={};CITIES.forEach(c=>byId[c[0]]={id:c[0],name:c[1],country:c[2],area:c[3],pop:c[4],pts:parsePts(c[5],c[3])});
+function parsePts(s,area){let p=s.trim().split(/\s+/).map(t=>t.split(",").map(Number));
+ const cx=p.reduce((a,q)=>a+q[0],0)/p.length,cy=p.reduce((a,q)=>a+q[1],0)/p.length;
+ p=p.map(q=>[q[0]-cx,q[1]-cy]);const a=Math.abs(shoelace(p));const k=Math.sqrt(area/a);
+ return p.map(q=>[q[0]*k,q[1]*k]);}
+function shoelace(p){let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1];}return a/2;}
+const COLORS=["#00e5ff","#ff4081","#ffd54f"];
+const state={layers:[{id:"yamanote",dx:0,dy:0,rot:0},{id:"manhattan",dx:1.5,dy:0,rot:0},null],
+ scale:26,ox:0,oy:0,unit:"km",density:false,mode:"normal",sel:1,measure:[],custom:null};
+const cv=document.getElementById("map"),ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){const r=cv.parentElement.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);
+ W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;draw();}
+addEventListener("resize",resize);
+function layerData(i){const L=state.layers[i];if(!L)return null;
+ if(L.id==="custom")return state.custom; if(L.id.startsWith("town")){const r=+L.id.slice(4);
+  return{id:L.id,name:"My Town · r="+r+" km",country:"",area:Math.PI*r*r,pop:0,pts:circlePts(r)};}
+ return byId[L.id];}
+function circlePts(r){const p=[];for(let i=0;i<48;i++){const a=i/48*Math.PI*2;p.push([Math.cos(a)*r,Math.sin(a)*r]);}return p;}
+function xform(i){const L=state.layers[i],d=layerData(i);if(!d)return[];
+ const a=L.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ return d.pts.map(p=>[L.dx+p[0]*c-p[1]*s,L.dy+p[0]*s+p[1]*c]);}
+const w2s=p=>[W/2+state.ox+p[0]*state.scale,H/2+state.oy-p[1]*state.scale];
+const s2w=(x,y)=>[(x-W/2-state.ox)/state.scale,-(y-H/2-state.oy)/state.scale];
+function draw(){if(!W)return;ctx.setTransform(DPR,0,0,DPR,0,0);
+ ctx.fillStyle="#06121f";ctx.fillRect(0,0,W,H);drawGrid();
+ for(let i=0;i<3;i++)if(state.layers[i])drawLayer(i);
+ if(state.measure.length)drawMeasure();
+ if(drawing&&drawing.length>1){ctx.strokeStyle="#ffd54f";ctx.lineWidth=2;ctx.beginPath();
+  drawing.forEach((p,j)=>{const q=w2s(p);j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.stroke();}
+ drawScaleBar();}
+function drawGrid(){const step=state.scale>=7?1:state.scale>=2.5?5:10;
+ const tl=s2w(0,0),br=s2w(W,H);ctx.lineWidth=1;
+ for(let x=Math.floor(tl[0]/step)*step;x<=br[0];x+=step){const sx=w2s([x,0])[0];
+  ctx.strokeStyle=x===0?"#2b6a8a":"#12344a";ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,H);ctx.stroke();
+  if(step===1&&x%5===0||step>1){ctx.fillStyle="#3d7d99";ctx.font="9px monospace";ctx.fillText(x+"",sx+2,H-16);}}
+ for(let y=Math.floor(br[1]/step)*step;y<=tl[1];y+=step){const sy=w2s([0,y])[1];
+  ctx.strokeStyle=y===0?"#2b6a8a":"#12344a";ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(W,sy);ctx.stroke();}}
+function drawScaleBar(){const km=state.scale>40?1:state.scale>14?5:state.scale>5?10:50;
+ const w=km*state.scale,x=10,y=H-62;ctx.fillStyle="#d9f4ff";ctx.fillRect(x,y,w/2,4);
+ ctx.fillStyle="#12344a";ctx.fillRect(x+w/2,y,w/2,4);ctx.strokeStyle="#7fb8cc";ctx.strokeRect(x,y,w,4);
+ ctx.fillStyle="#9fd3e8";ctx.font="10px monospace";
+ ctx.fillText(fmtDist(km),x,y-4);}
+function drawLayer(i){const pts=xform(i).map(w2s),col=COLORS[i];
+ ctx.beginPath();pts.forEach((p,j)=>j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+ ctx.fillStyle=col+"33";ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=i===state.sel?2.6:1.8;
+ ctx.shadowColor=col;ctx.shadowBlur=7;ctx.stroke();ctx.shadowBlur=0;
+ if(state.density)drawDots(i);
+ const L=state.layers[i],c=w2s([L.dx,L.dy]),d=layerData(i);
+ ctx.font="bold 12px monospace";ctx.textAlign="center";
+ ctx.fillStyle="#04121f";const label=d.name.toUpperCase();
+ ctx.fillText(label,c[0]+1,c[1]+1);ctx.fillStyle=col;ctx.fillText(label,c[0],c[1]);ctx.textAlign="left";}
+const dotCache={};
+function drawDots(i){const d=layerData(i);if(!d||!d.pop)return;
+ if(!dotCache[d.id])dotCache[d.id]=genDots(d);
+ const L=state.layers[i],a=L.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ ctx.fillStyle=COLORS[i]+"cc";
+ for(const p of dotCache[d.id]){const q=w2s([L.dx+p[0]*c-p[1]*s,L.dy+p[0]*s+p[1]*c]);
+  ctx.fillRect(q[0],q[1],1.6,1.6);}}
+function genDots(d){let seed=0;for(const ch of d.id)seed=(seed*31+ch.charCodeAt(0))>>>0;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const xs=d.pts.map(p=>p[0]),ys=d.pts.map(p=>p[1]);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const n=Math.min(20000,Math.round(d.pop/1000)),out=[];let guard=n*40;
+ while(out.length<n&&guard-->0){const p=[x0+rnd()*(x1-x0),y0+rnd()*(y1-y0)];
+  if(pointIn(p,d.pts))out.push(p);}return out;}
+function pointIn(p,poly){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+ const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}
+ return inside;}
+function drawMeasure(){const pts=state.measure.map(w2s);
+ ctx.strokeStyle="#ffffff";ctx.setLineDash([6,4]);ctx.lineWidth=2;ctx.beginPath();
+ pts.forEach((p,j)=>j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.setLineDash([]);
+ pts.forEach(p=>{ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(p[0],p[1],4,0,7);ctx.fill();});
+ if(pts.length===2){const d=dist(state.measure[0],state.measure[1]);
+  const mid=[(pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2];
+  ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillStyle="#fff";
+  ctx.fillText(fmtDist(d)+" · 🚶 "+fmtTime(d/5)+" · 🚃 "+fmtTime(d/35),mid[0],mid[1]-10);ctx.textAlign="left";}}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function fmtTime(h){if(h<1)return Math.round(h*60)+" min";return Math.floor(h)+"h "+String(Math.round(h%1*60)).padStart(2,"0")+"m";}
+function fmtDist(km){return state.unit==="km"?(km<10?km.toFixed(1):Math.round(km))+" km":(km*0.621371).toFixed(1)+" mi";}
+function fmtArea(a){return state.unit==="km"?(a<10?a.toFixed(2):Math.round(a).toLocaleString())+" km²":(a*0.386102).toFixed(a<10?2:0)+" sq mi";}
+function fmtPop(p){if(!p)return "—";return p>=1e6?(p/1e6).toFixed(2)+"M":Math.round(p/1000)+"k";}
+function extents(d){const xs=d.pts.map(p=>p[0]),ys=d.pts.map(p=>p[1]);
+ return[Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];}
+function updateStats(){const el=document.getElementById("stats");el.innerHTML="";
+ const datas=[0,1,2].map(layerData);
+ datas.forEach((d,i)=>{if(!d)return;const[ew,ns]=extents(d);
+  const dens=d.pop?Math.round(d.pop/d.area*(state.unit==="km"?1:2.58999)).toLocaleString():"—";
+  const div=document.createElement("div");div.className="card "+"ABC"[i];
+  div.innerHTML="<b style='color:"+COLORS[i]+"'>"+"ABC"[i]+" · "+d.name+"</b><span>"+
+   fmtArea(d.area)+" · pop "+fmtPop(d.pop)+"</span><span>density "+dens+"/"+(state.unit==="km"?"km²":"sq mi")+
+   " · "+fmtDist(ew)+" × "+fmtDist(ns)+"</span>";el.appendChild(div);});
+ const a=datas[0],b=datas[1],v=document.getElementById("verdict");
+ if(a&&b){const r=b.area/a.area;
+  v.textContent=b.name+" is "+(r>=1?r.toFixed(2)+"× the area of ": (1/r).toFixed(2)+"× smaller than ")+a.name+
+   (state.density?" · 1 dot = 1,000 people":"")+(state.mode==="measure"?" · tap 2 points":"")+(state.mode==="draw"?" · drag to draw your shape":"");}
+ syncRot();}
+function syncRot(){const L=state.layers[state.sel];const r=L?Math.round(L.rot):0;
+ document.getElementById("rot").value=r;document.getElementById("rotv").textContent=r+"°";
+ document.querySelectorAll("#layertabs button").forEach(b=>b.classList.toggle("on",+b.dataset.l===state.sel));}
+function fit(){let pts=[];[0,1,2].forEach(i=>{if(state.layers[i])pts=pts.concat(xform(i));});
+ if(!pts.length||!W)return;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
+ state.scale=Math.max(0.4,Math.min(W/(w*1.25+2),H/(h*1.35+2),220));
+ state.ox=-(Math.min(...xs)+Math.max(...xs))/2*state.scale;
+ state.oy=(Math.min(...ys)+Math.max(...ys))/2*state.scale;draw();}
+/* controls */
+const sels=["A","B","C"].map(id=>document.getElementById(id));
+sels.forEach((sel,i)=>{if(i===2)sel.innerHTML='<option value="">— none —</option>';
+ CITIES.forEach(c=>{const o=document.createElement("option");o.value=c[0];
+  o.textContent=c[1]+" ("+c[3]+" km²)";sel.appendChild(o);});
+ sel.addEventListener("change",()=>{const v=sel.value;
+  state.layers[i]=v?{id:v,dx:state.layers[i]?state.layers[i].dx:(i?2:0),dy:0,rot:state.layers[i]?state.layers[i].rot:0}:null;
+  state.sel=i;updateStats();draw();});});
+function syncSels(){sels.forEach((sel,i)=>{const L=state.layers[i];
+ sel.value=L&&byId[L.id]?L.id:"";});}
+document.querySelectorAll("#layertabs button").forEach(b=>b.onclick=()=>{state.sel=+b.dataset.l;syncRot();draw();});
+document.getElementById("rot").addEventListener("input",e=>{const L=state.layers[state.sel];
+ if(L){L.rot=+e.target.value;document.getElementById("rotv").textContent=L.rot+"°";draw();}});
+document.getElementById("fit").onclick=fit;
+document.getElementById("zin").onclick=()=>{state.scale*=1.3;draw();};
+document.getElementById("zout").onclick=()=>{state.scale/=1.3;draw();};
+const densityBtn=document.getElementById("density");
+densityBtn.onclick=()=>{state.density=!state.density;densityBtn.classList.toggle("on",state.density);updateStats();draw();};
+function setMode(m){state.mode=state.mode===m?"normal":m;
+ document.getElementById("measure").classList.toggle("on",state.mode==="measure");
+ document.getElementById("draw").classList.toggle("on",state.mode==="draw");
+ if(state.mode!=="measure")state.measure=[];updateStats();draw();}
+document.getElementById("measure").onclick=()=>setMode("measure");
+document.getElementById("draw").onclick=()=>setMode("draw");
+document.querySelectorAll("#town button").forEach(b=>b.onclick=()=>{
+ state.layers[2]={id:"town"+b.dataset.r,dx:0,dy:0,rot:0};state.sel=2;syncSels();updateStats();draw();
+ toast("My Town circle r="+b.dataset.r+" km — drag it over a city");});
+document.getElementById("unit").onclick=()=>{state.unit=state.unit==="km"?"mi":"km";updateStats();draw();};
+document.getElementById("reset").onclick=()=>{state.layers=[{id:"yamanote",dx:0,dy:0,rot:0},{id:"manhattan",dx:1.5,dy:0,rot:0},null];
+ state.measure=[];syncSels();updateStats();fit();};
+/* pointer interaction */
+let drag=null,drawing=null;const pointers=new Map();let pinch=null;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,[e.offsetX,e.offsetY]);
+ if(pointers.size===2){const p=[...pointers.values()];
+  pinch={d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),s:state.scale};drag=null;return;}
+ const w=s2w(e.offsetX,e.offsetY);
+ if(state.mode==="measure"){state.measure.push(w);if(state.measure.length>2)state.measure=[w];draw();return;}
+ if(state.mode==="draw"){drawing=[w];return;}
+ let hit=-1;for(let i=2;i>=0;i--){if(state.layers[i]&&pointIn(w,xform(i))){hit=i;break;}}
+ if(hit>=0){state.sel=hit;const L=state.layers[hit];
+  drag={type:e.shiftKey?"rotate":"layer",i:hit,start:w,dx:L.dx,dy:L.dy,rot:L.rot,
+   ang:Math.atan2(w[1]-L.dy,w[0]-L.dx)};syncRot();}
+ else drag={type:"pan",x:e.offsetX,y:e.offsetY,ox:state.ox,oy:state.oy};
+ draw();});
+cv.addEventListener("pointermove",e=>{if(pointers.has(e.pointerId))pointers.set(e.pointerId,[e.offsetX,e.offsetY]);
+ if(pinch&&pointers.size===2){const p=[...pointers.values()];
+  const d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);
+  state.scale=Math.max(0.3,Math.min(400,pinch.s*d/pinch.d));draw();return;}
+ const w=s2w(e.offsetX,e.offsetY);
+ if(drawing){const last=drawing[drawing.length-1];
+  if(dist(w,last)>0.15)drawing.push(w);draw();return;}
+ if(!drag)return;
+ if(drag.type==="pan"){state.ox=drag.ox+e.offsetX-drag.x;state.oy=drag.oy+e.offsetY-drag.y;}
+ else if(drag.type==="layer"){const L=state.layers[drag.i];
+  L.dx=drag.dx+w[0]-drag.start[0];L.dy=drag.dy+w[1]-drag.start[1];}
+ else if(drag.type==="rotate"){const L=state.layers[drag.i];
+  L.rot=Math.round(drag.rot+(Math.atan2(w[1]-L.dy,w[0]-L.dx)-drag.ang)*180/Math.PI);syncRot();}
+ draw();});
+function endPointer(e){pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;
+ if(drawing){finishDraw();drawing=null;}
+ drag=null;draw();}
+cv.addEventListener("pointerup",endPointer);cv.addEventListener("pointercancel",endPointer);
+cv.addEventListener("wheel",e=>{e.preventDefault();
+ const before=s2w(e.offsetX,e.offsetY);
+ state.scale=Math.max(0.3,Math.min(400,state.scale*(e.deltaY<0?1.12:0.89)));
+ const after=s2w(e.offsetX,e.offsetY);
+ state.ox+=(after[0]-before[0])*state.scale;state.oy-=(after[1]-before[1])*state.scale;draw();},{passive:false});
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+function finishDraw(){if(!drawing||drawing.length<3)return;
+ let pts=drawing.slice();
+ const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+ pts=pts.map(p=>[p[0]-cx,p[1]-cy]);
+ const area=Math.abs(shoelace(pts));if(area<0.01){toast("Shape too small");return;}
+ state.custom={id:"custom",name:"My Shape",country:"",area:area,pop:0,pts:pts};
+ state.layers[2]={id:"custom",dx:cx,dy:cy,rot:0};state.sel=2;syncSels();
+ setMode("normal");updateStats();draw();
+ toast("My Shape = "+fmtArea(area));}
+/* share */
+const SHARE_BASE=(/(^|\.)itch\.(io|zone)$/.test(location.hostname))?
+ "https://kurimob-cmd.github.io/CityOverlay/":location.origin+location.pathname;
+function shareURL(){const q=new URLSearchParams();const L=state.layers;
+ q.set("a",L[0]?L[0].id:"yamanote");q.set("b",L[1]?L[1].id:"manhattan");
+ if(L[2])q.set("c",L[2].id);
+ const r1=v=>Math.round(v*10)/10;
+ if(L[0]){q.set("ax",r1(L[0].dx));q.set("ay",r1(L[0].dy));q.set("ar",Math.round(L[0].rot));}
+ if(L[1]){q.set("x",r1(L[1].dx));q.set("y",r1(L[1].dy));q.set("r",Math.round(L[1].rot));}
+ if(L[2]){q.set("cx",r1(L[2].dx));q.set("cy",r1(L[2].dy));q.set("cr",Math.round(L[2].rot));}
+ q.set("z",Math.round(state.scale*10)/10);
+ if(state.custom&&L[2]&&L[2].id==="custom")
+  q.set("shape",state.custom.pts.map(p=>r1(p[0])+","+r1(p[1])).join(";"));
+ return SHARE_BASE+"#"+q.toString();}
+function loadHash(){if(!location.hash)return false;
+ const q=new URLSearchParams(location.hash.slice(1));if(!q.get("a"))return false;
+ const mk=(id,x,y,r)=>id?{id:id,dx:+q.get(x)||0,dy:+q.get(y)||0,rot:+q.get(r)||0}:null;
+ state.layers=[mk(q.get("a"),"ax","ay","ar"),mk(q.get("b"),"x","y","r"),mk(q.get("c"),"cx","cy","cr")];
+ if(q.get("shape")){const pts=q.get("shape").split(";").map(t=>t.split(",").map(Number));
+  state.custom={id:"custom",name:"My Shape",country:"",area:Math.abs(shoelace(pts)),pop:0,pts:pts};}
+ if(q.get("z"))state.scale=+q.get("z");
+ return true;}
+function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.style.opacity=1;
+ setTimeout(()=>t.style.opacity=0,2200);}
+document.getElementById("share").onclick=async()=>{const url=shareURL();
+ history.replaceState(null,"","#"+url.split("#")[1]);
+ try{await navigator.clipboard.writeText(url);toast("Share link copied 🔗");}
+ catch(e){prompt("Copy this link:",url);}};
+document.getElementById("xpost").onclick=()=>{const a=layerData(0),b=layerData(1);
+ const text=(a&&b)?a.name+" ("+fmtArea(a.area)+") vs "+b.name+" ("+fmtArea(b.area)+") — overlaid at true scale 🗺️":"CITY OVERLAY";
+ open("https://x.com/intent/post?text="+encodeURIComponent(text)+
+  "&url="+encodeURIComponent(shareURL()),"_blank");};
+document.getElementById("card").onclick=()=>{const c=document.createElement("canvas");
+ c.width=1080;c.height=1350;const g=c.getContext("2d");
+ g.fillStyle="#06121f";g.fillRect(0,0,1080,1350);
+ g.strokeStyle="#12344a";for(let x=0;x<1080;x+=54){g.beginPath();g.moveTo(x,0);g.lineTo(x,1350);g.stroke();}
+ for(let y=0;y<1350;y+=54){g.beginPath();g.moveTo(0,y);g.lineTo(1080,y);g.stroke();}
+ let pts=[];[0,1,2].forEach(i=>{if(state.layers[i])pts=pts.concat(xform(i));});
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
+ const sc=Math.min(960/(w+2),820/(h+2));
+ const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+ [0,1,2].forEach(i=>{if(!state.layers[i])return;const pp=xform(i);
+  g.beginPath();pp.forEach((p,j)=>{const X=540+(p[0]-cx)*sc,Y=560-(p[1]-cy)*sc;
+   j?g.lineTo(X,Y):g.moveTo(X,Y);});g.closePath();
+  g.fillStyle=COLORS[i]+"40";g.fill();g.strokeStyle=COLORS[i];g.lineWidth=5;g.stroke();});
+ g.fillStyle="#eaf9ff";g.font="bold 54px monospace";g.textAlign="center";
+ g.fillText("CITY OVERLAY",540,110);
+ g.font="28px monospace";let y=1080;
+ [0,1,2].forEach(i=>{const d=layerData(i);if(!d)return;g.fillStyle=COLORS[i];
+  g.fillText(d.name+" — "+fmtArea(d.area)+" · pop "+fmtPop(d.pop),540,y);y+=46;});
+ g.fillStyle="#7fb8cc";g.font="24px monospace";
+ g.fillText("true scale · 1 grid = 1 km",540,y+16);
+ const a=document.createElement("a");a.download="city-overlay.png";
+ a.href=c.toDataURL("image/png");a.click();toast("Card saved 📷");};
+/* init */
+const hadHash=loadHash();syncSels();updateStats();resize();
+if(hadHash){state.ox=0;state.oy=0;draw();}else fit();
+window.__cityOverlay={state:state,byId:byId,layerData:layerData,shareURL:shareURL,
+ shoelace:shoelace,fit:fit,draw:draw,cityCount:CITIES.length};
+</script>
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script>
+</body>
+</html>
