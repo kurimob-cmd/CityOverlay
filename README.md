@@ -2,7 +2,7 @@
 
 Overlay real city silhouettes at true scale in your browser. Is Manhattan bigger than the area inside Tokyo's Yamanote loop? Drag one over the other and see.
 
-- 44 built-in areas: Yamanote loop, Manhattan, Paris Périphérique, London Zone 1, Vatican City, Central Park, Tokyo 23 wards, NYC, London, Paris, Seoul, Singapore, San Francisco, Berlin, Amsterdam, Dubai, Sydney and more
+- 84 built-in areas: Yamanote loop, Manhattan, Paris Périphérique, London Zone 1, Vatican City, Central Park, Tokyo 23 wards, NYC, London, Paris, Seoul, Singapore, San Francisco, Berlin, Amsterdam, Dubai, Sydney and more
 - Every silhouette is scaled so its polygon area equals the real area — 1 km is the same number of pixels everywhere, no Mercator distortion
 - Drag cities, rotate (slider or Shift-drag), pinch / scroll to zoom, 1 km blueprint grid
 - Compare area, population, density and extent; km ⇄ mi toggle
