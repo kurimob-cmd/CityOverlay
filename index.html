@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CITY OVERLAY — True City Scale</title>
 <meta name="description" content="Overlay real city silhouettes at true scale. Yamanote loop vs Manhattan, Paris vs London — drag, rotate, compare area and density.">
 <meta property="og:title" content="CITY OVERLAY — True City Scale">
@@ -48,26 +48,44 @@ input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
 #globeFoot{text-align:center;font-size:11px;color:#cfeeff;min-height:16px;margin-top:6px}
 #globeHint{text-align:center;font-size:9.5px;color:#7fb8cc;letter-spacing:.08em;margin-top:2px}
 .gseg button[data-gl="0"].on{background:#00e5ff;border-color:#00e5ff}
-.gseg button[data-gl="1"].on{background:#ff4081;border-color:#ff4081;color:#fff}
+.gseg button[data-gl="1"].on{background:#c2185b;border-color:#c2185b;color:#fff}
 .gseg button[data-gl="2"].on{background:#ffd54f;border-color:#ffd54f}
 #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#eaf9ff;color:#03202e;padding:7px 14px;border-radius:20px;font-size:11px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 @media(min-width:760px){#stats{right:auto;width:560px}#verdict{right:auto;max-width:560px}h1{font-size:23px}}
+.sub{font-size:11px;color:#a8c8dc}
+.card b{font-size:12px}
+.card span{font-size:11.5px}
+#verdict{font-size:12px}
+.row{gap:8px;margin-bottom:8px}
+label{font-size:11px;color:#a8c8dc}
+select{min-height:44px;font-size:12px;min-width:92px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button{min-height:44px;min-width:44px;font-size:12px;padding:8px 10px}
+input[type=range]{min-height:44px}
+.seg{gap:4px}
+.seg button{border-radius:6px}
+#rotv{font-size:12px!important}
+#globeHint{font-size:11px;color:#a8c8dc}
+#globeFoot{font-size:12px}
+#toast{font-size:12px}
+:focus-visible{outline:3px solid #00e5ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
 <header><h1>CITY OVERLAY</h1><span class="sub">TRUE CITY SCALE · 1 GRID = 1 km · DRAG CITIES · SHIFT-DRAG = ROTATE</span></header>
 <div id="stage">
-<canvas id="map"></canvas>
+<canvas id="map" role="img" aria-label="City silhouettes overlaid at true scale"></canvas>
 <div id="stats"></div>
-<div id="verdict"></div>
+<div id="verdict" aria-live="polite"></div>
 </div>
 <div id="panel">
-<div class="row"><label>BASE</label><select id="A"></select><label>COMPARE</label><select id="B"></select><label>+3RD</label><select id="C"></select><button id="globeBtn" title="Pick from a globe">🌍 GLOBE</button></div>
-<div class="row"><label>ROTATE</label><div class="seg" id="layertabs"><button data-l="0">A</button><button data-l="1" class="on">B</button><button data-l="2">C</button></div>
-<input type="range" id="rot" min="-180" max="180" value="0"><span id="rotv" style="font-size:10px;width:38px">0°</span>
-<button id="fit">FIT</button><button id="zin">＋</button><button id="zout">－</button></div>
-<div class="row"><button id="density">DENSITY DOTS</button><button id="measure">MEASURE</button><button id="draw">MY SHAPE ✎</button>
+<div class="row"><label for="A">BASE</label><select id="A"></select><label for="B">COMPARE</label><select id="B"></select><label for="C">+3RD</label><select id="C"></select><button id="globeBtn" title="Pick from a globe">🌍 GLOBE</button></div>
+<div class="row"><label for="rot" class="sr-only">ROTATE</label><div class="seg" id="layertabs"><button data-l="0" aria-pressed="false" aria-label="Rotate layer A">A</button><button data-l="1" class="on" aria-pressed="true" aria-label="Rotate layer B">B</button><button data-l="2" aria-pressed="false" aria-label="Rotate layer C">C</button></div>
+<input type="range" id="rot" aria-label="Rotate selected layer" min="-180" max="180" value="0"><span id="rotv" style="font-size:10px;width:38px">0°</span>
+<button id="fit">FIT</button><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div>
+<div class="row"><button id="density" aria-pressed="false">DENSITY DOTS</button><button id="measure" aria-pressed="false">MEASURE</button><button id="draw" aria-pressed="false">MY SHAPE ✎</button>
 <button id="unit">km ⇄ mi</button></div>
 <div class="row"><button id="share" style="flex:1">SHARE VIEW 🔗</button><button id="card" style="flex:1">COMPARISON CARD PNG</button><button id="xpost" style="flex:1">𝕏 POST</button><button id="reset">RESET</button></div>
 </div>
@@ -75,13 +93,13 @@ input[type=range]{flex:1;min-width:40px;accent-color:#ff4081}
 <div id="globeModal" role="dialog" aria-label="Pick a city from the globe">
 <div id="globePanel">
 <div class="ghead"><h2>🌍 PICK FROM THE GLOBE</h2>
-<div class="seg gseg" id="globeLayers"><button data-gl="0">A</button><button data-gl="1" class="on">B</button><button data-gl="2">C</button></div>
+<div class="seg gseg" id="globeLayers"><button data-gl="0" aria-pressed="false" aria-label="Set layer A">A</button><button data-gl="1" class="on" aria-pressed="true" aria-label="Set layer B">B</button><button data-gl="2" aria-pressed="false" aria-label="Set layer C">C</button></div>
 <button id="globeClose">✕ CLOSE</button></div>
-<canvas id="globeCanvas"></canvas>
+<canvas id="globeCanvas" role="img" aria-label="Globe for picking a city"></canvas>
 <div id="globeFoot"></div>
 <div id="globeHint">DRAG TO SPIN · TAP A DOT TO PICK · TAP AGAIN TO CYCLE OVERLAPPING CITIES</div>
 </div></div>
-<div id="toast"></div>
+<div id="toast" aria-live="polite"></div>
 <script>
 "use strict";
 /* Silhouettes: simplified hand-drawn outlines (x east, y north, arbitrary units).
@@ -271,7 +289,7 @@ function updateStats(){const el=document.getElementById("stats");el.innerHTML=""
  syncRot();}
 function syncRot(){const L=state.layers[state.sel];const r=L?Math.round(L.rot):0;
  document.getElementById("rot").value=r;document.getElementById("rotv").textContent=r+"°";
- document.querySelectorAll("#layertabs button").forEach(b=>b.classList.toggle("on",+b.dataset.l===state.sel));}
+ document.querySelectorAll("#layertabs button").forEach(b=>{b.classList.toggle("on",+b.dataset.l===state.sel);b.setAttribute("aria-pressed",+b.dataset.l===state.sel)});}
 function fit(){let pts=[];[0,1,2].forEach(i=>{if(state.layers[i])pts=pts.concat(xform(i));});
  if(!pts.length||!W)return;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
@@ -295,10 +313,10 @@ document.getElementById("fit").onclick=fit;
 document.getElementById("zin").onclick=()=>{state.scale*=1.3;draw();};
 document.getElementById("zout").onclick=()=>{state.scale/=1.3;draw();};
 const densityBtn=document.getElementById("density");
-densityBtn.onclick=()=>{state.density=!state.density;densityBtn.classList.toggle("on",state.density);updateStats();draw();};
+densityBtn.onclick=()=>{state.density=!state.density;densityBtn.classList.toggle("on",state.density);densityBtn.setAttribute("aria-pressed",state.density);updateStats();draw();};
 function setMode(m){state.mode=state.mode===m?"normal":m;
- document.getElementById("measure").classList.toggle("on",state.mode==="measure");
- document.getElementById("draw").classList.toggle("on",state.mode==="draw");
+ document.getElementById("measure").classList.toggle("on",state.mode==="measure");document.getElementById("measure").setAttribute("aria-pressed",state.mode==="measure");
+ document.getElementById("draw").classList.toggle("on",state.mode==="draw");document.getElementById("draw").setAttribute("aria-pressed",state.mode==="draw");
  if(state.mode!=="measure")state.measure=[];updateStats();draw();}
 document.getElementById("measure").onclick=()=>setMode("measure");
 document.getElementById("draw").onclick=()=>setMode("draw");
@@ -551,7 +569,7 @@ document.getElementById("globeModal").addEventListener("pointerdown",e=>{
 addEventListener("keydown",e=>{if(e.key==="Escape"&&globe.open)closeGlobe();});
 document.querySelectorAll("#globeLayers button").forEach(b=>b.onclick=()=>{
  globe.target=+b.dataset.gl;
- document.querySelectorAll("#globeLayers button").forEach(x=>x.classList.toggle("on",x===b));
+ document.querySelectorAll("#globeLayers button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});
  document.getElementById("globeFoot").textContent="Tap a dot to set layer "+"ABC"[globe.target];});
 gcv.addEventListener("pointerdown",e=>{gcv.setPointerCapture(e.pointerId);
  globe.spin=false;globe.velLon=globe.velLat=0;globe.moved=0;
